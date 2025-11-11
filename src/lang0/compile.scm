@@ -1,10 +1,10 @@
+;;a flat language
 (define-module (lang0 compile)
   #:use-module (spirv)
   #:use-module (ice-9 textual-ports)
   #:use-module (ice-9 match)
   #:use-module ((srfi srfi-1) #:select (find))
   #:export (compile0))
-;;a flat language
 
 (define compute-prologue
   (string-append
@@ -63,10 +63,10 @@
 
 (define (allocate-vars vars)
   (map (match-lambda
-	 [(name storage-class type)
-	  (op-type-pointer name
-			   storage-class
-			   (type->spir-id  type))])
+         [(name storage-class type)
+          (op-type-pointer name
+                           storage-class
+                           (type->spir-id  type))])
        vars))
 
 (define (def->spir exp)
@@ -111,7 +111,7 @@
     [((define name type val) exp* ...)
      (let ([new (gensym (symbol->string name))])
        `((define ,new ,type ,val)
-	 ,@(uniq-var-pass (sub name new exp*))))]
+         ,@(uniq-var-pass (sub name new exp*))))]
     [(exp exp* ...) `(,exp ,@(uniq-var-pass exp*))]))
 
 (define (op-lookup sym)
@@ -124,30 +124,30 @@
     [(s) `((,s ,i))]
     [(a b) `((,a ,b))]
     [(a b . rest) (append (as-pairs i `(,a ,b))
-			  (as-pairs i rest))]))
+                          (as-pairs i rest))]))
 
 (define (binarize iden rands)
   (define (reduce l)
     (reverse
      (let loop ([l l] [res '()])
        (match l
-	 [() res]
-	 [((rid id '$) . rest)
-	  (loop (sub rid id rest)
-		res)]
-	 [else (loop (cdr l)
-		     (cons (car l) res))]))))
+         [() res]
+         [((rid id '$) . rest)
+          (loop (sub rid id rest)
+                res)]
+         [else (loop (cdr l)
+                     (cons (car l) res))]))))
   (define (inner rands res)
     (cond
      [(null? (cdr rands)) res]
      [else
       (let* ([p (as-pairs iden rands)]
-	     [ids (map id p)])
-	(inner ids
-	       (append res
-		       (map (lambda (a b)
-			      (cons b a))
-			    p ids))))]))
+             [ids (map id p)])
+        (inner ids
+               (append res
+                       (map (lambda (a b)
+                              (cons b a))
+                            p ids))))]))
   (reduce (inner rands '())))
 ;; (binarize (iota 5 1) '())
 
@@ -166,5 +166,5 @@
 (define (many func) (lambda (prog) (map func prog)))
 (define (compile0 exp module)
   ((compose uniq-var-pass
-	    (lambda (e) (map def->spir e)))
+            (lambda (e) (map def->spir e)))
    exp))

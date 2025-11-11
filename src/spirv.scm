@@ -1,4 +1,6 @@
-(define-module (spirv))
+(define-module (spirv)
+  #:use-module (srfi srfi-9))
+
 
 (define (iden->str sym)
   (string-append "%" (symbol->string sym)))
@@ -52,5 +54,4 @@
 (def-sv op-load pointer )
 (def-sv op-i-add type i1 i2)
 (def-sv op-f-add type i1 i2)
-
 ;; (def-sv op-entry-point fragment name)
