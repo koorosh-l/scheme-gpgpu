@@ -8,9 +8,10 @@
     [(_ exp ...)
      (let ([e (begin exp ...)])
        (format (current-output-port)
-               "-----~a @ ~a--->~a\n"
+               "-----~a @ ~a--->~a\n~a\n<<<<<<\n"
                (current-filename)
-               (cdar (current-source-location))
+               (current-source-location)
+               `(exp ...)
                (call-with-output-string
                  (lambda (p) (pretty-print e p))))
        e)]))
