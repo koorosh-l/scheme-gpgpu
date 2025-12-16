@@ -1,6 +1,7 @@
 (define-module (utils)
   #:use-module (rnrs bytevectors)
-  #:export (lnr))
+  #:use-module (ice-9 pretty-print)
+  #:export (lnr receive mml))
 
 (define-syntax lnr
   (syntax-rules ()
@@ -10,7 +11,13 @@
                "-----~a @ ~a--->~a\n"
                (current-filename)
                (cdar (current-source-location))
-               e))]))
+               (call-with-output-string
+                 (lambda (p) (pretty-print e p))))
+       e)]))
+(define-syntax-rule (receive vars vals . body)
+  (call-with-values (lambda () vals)
+    (lambda vars . body)))
+(define-syntax-rule (mml e* ...) (lambda a (match a e* ...)))
 
 (define-public (dump bv)
   (map (lambda (i)
@@ -31,3 +38,19 @@
    [else (cons (func (car x)) (tree-map func (cdr x)))]))
 (define-public (subp pred? new x)
   (tree-map (lambda (i) (if (pred? i) new i)) x))
+
+(define-public (acc-map proc l)
+  (define (inner l res acc)
+    (cond
+     [(null? l) (values res acc)]
+     [else
+      (call-with-values
+          (lambda ()
+            (proc (car l)))
+        (lambda (a b)
+          (inner (cdr l)
+                 (cons a res)
+                 (cons b acc))))]))
+  (inner l '() '()))
+(define-public (% s) (string->symbol (format #f "%~a" (symbol->string s))))
+(define-public (%* s) (string->symbol (format #f "%*~a" (symbol->string s))))
