@@ -122,13 +122,14 @@
             (map (lambda (e) (list-ref e 2)) prog))
   prog)
 
-(define (assemble prog)
-  ;; (define opt (compose numberify-ids-pass resolve-keywords-pass check-mnem-pass))
-  (define opt identity)
+(define-public (assemble prog)
+  (define opt (compose numberify-ids-pass resolve-keywords-pass))
+  ;; (define opt identity)
   (let* ([prog (opt prog)]
          [size (* 4 (fold (lambda (a b) (+ (wc a) b)) 5 prog))]
          [bv (make-bytevector size)]
-         [max-id (length (filter-map car prog))])
+         [max-id (1+ (length (filter-map car prog)))])
+    ;; (lnr prog)
     (write-header bv max-id)
     (let loop ([ix (* 5 4)]
                [p prog])
@@ -139,7 +140,7 @@
                    (cdr p))]))
     bv))
 
-(define (write prog file)
+(define-public (swiss-write prog file)
   (call-with-output-file file
     (lambda (p)
       (put-bytevector
