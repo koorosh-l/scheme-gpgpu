@@ -2,7 +2,7 @@
   #:use-module (spirv tables)
   #:use-module (utils)
   #:use-module (rnrs bytevectors)
-  #:use-module ((srfi srfi-1) #:select (take drop fold unfold filter-map))
+  #:use-module ((srfi srfi-1) #:select (take drop fold fold-right unfold filter-map))
   #:use-module (ice-9 binary-ports)
   #:use-module (ice-9 match))
 
@@ -84,6 +84,7 @@
 (define (builtin? s)
   (and (symbol? s)
        (not (char=? #\% (string-ref (symbol->string s) 0)))))
+
 (define (numberify-ids-pass prog)
   (define id (idgen))
   (define allocated-ids
@@ -99,6 +100,7 @@
                 (sub (to% (car ids))
                      (id)
                      prog))))))
+
 (define (resolve-keywords-pass prog)
   (let loop ([builtins (apply
                         append
@@ -113,6 +115,7 @@
             (subp (lambda (i) (equal? i (car builtins)))
                   (resolve-keyword (car builtins))
                   prog))])))
+
 (define (check-mnem-pass prog)
   (for-each (lambda (i)
               (when (not (op-lookup i))
@@ -122,14 +125,35 @@
             (map (lambda (e) (list-ref e 2)) prog))
   prog)
 
+(define (pad32str str)
+  (define l (string-length str))
+  (if (zero? (remainder l 4))
+      str
+      (string-append str (make-string (- 4 (remainder l 4)) #\null))))
+(define (str->wordlist str)
+  (bytevector->uint-list (string->utf8 (pad32str str)) 'little 4))
+(define (destringify prog)
+  (map (match-lambda
+         [(r t c . rest)
+          (let ([rest
+                 (fold-right (lambda (a b)
+                               (cond
+                                [(string? a) (append (str->wordlist a) b)]
+                                [else (cons a b)]))
+                             '()
+                             rest)])
+            `(,r ,t ,c ,@rest))]
+         [ins (error "assembler recieved an instruction in bad format " ins)])
+       prog))
+
+
 (define-public (assemble prog)
-  (define opt (compose numberify-ids-pass resolve-keywords-pass))
+  (define opt (compose numberify-ids-pass resolve-keywords-pass destringify))
   ;; (define opt identity)
   (let* ([prog (opt prog)]
          [size (* 4 (fold (lambda (a b) (+ (wc a) b)) 5 prog))]
          [bv (make-bytevector size)]
          [max-id (1+ (length (filter-map car prog)))])
-    ;; (lnr prog)
     (write-header bv max-id)
     (let loop ([ix (* 5 4)]
                [p prog])
