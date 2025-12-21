@@ -51,17 +51,17 @@
   (and
    (< l (expt 2 16))
    (<= (+ start l) (bytevector-length bv))
-   (match-let* ([(tid rid mnem args ...) ins]
+   (match-let* ([(rid tid mnem args ...) ins]
        [op-code (op-code (op-lookup mnem))])
      (set32 bv start (+ (ash l 16) op-code))
      (define offset
-       (match `(,tid ,rid)
+       (match `(,rid ,tid)
          [(#f #f) 1]
-         [(and (#f i) (? (lambda a (number? i)))) (set32 bv (+ start 4) rid) 2]
-         [(and (i #f) (? (lambda a (number? i)))) (set32 bv (+ start 4) tid) 2]
+         [(and (#f i) (? (lambda a (number? i)))) (set32 bv (+ start 4) i) 2]
+         [(and (i #f) (? (lambda a (number? i)))) (set32 bv (+ start 4) i) 2]
          [(i j)
-          (set32 bv (+ start 8) tid)
-          (set32 bv (+ start 4) rid) 3]))
+          (set32 bv (+ start 4) j)
+          (set32 bv (+ start 8) i) 3]))
      (for-each (lambda (ix word) (set32 bv ix word))
                (iota (- l offset) (+ start (* 4 offset)) 4)
                args))
@@ -88,18 +88,18 @@
 (define (numberify-ids-pass prog)
   (define id (idgen))
   (define allocated-ids
-    (map identity (filter-map get-id prog)))
-  allocated-ids
-  (let loop ([ids allocated-ids]
-             [prog (map (lambda (e) (cons (to% (car e)) (cdr e)))
-                        prog)])
-    (if (null? ids)
-        prog
-        (begin
-          (loop (cdr ids)
-                (sub (to% (car ids))
-                     (id)
-                     prog))))))
+    (filter-map get-id prog))
+  (define id-tbl (map (lambda (a b)
+                        `((% ,a) . ,b))
+                      allocated-ids (iota (length allocated-ids) 1)))
+  (define (replace i)
+    (map (lambda (a)
+           (match a
+             [('% id) (assoc-ref id-tbl a)]
+             [_ a]))
+         i))
+  (map (match-lambda [(id e ...) `(,(assoc-ref id-tbl `(% ,id)) ,@e)])
+       (map replace prog)))
 
 (define (resolve-keywords-pass prog)
   (let loop ([builtins (apply
@@ -149,7 +149,6 @@
 
 (define-public (assemble prog)
   (define opt (compose numberify-ids-pass resolve-keywords-pass destringify))
-  ;; (define opt identity)
   (let* ([prog (opt prog)]
          [size (* 4 (fold (lambda (a b) (+ (wc a) b)) 5 prog))]
          [bv (make-bytevector size)]

@@ -1,6 +1,7 @@
 (define-module (utils)
   #:use-module (rnrs bytevectors)
   #:use-module (ice-9 pretty-print)
+  #:use-module (ice-9 match)
   #:export (lnr receive mml))
 
 (define-syntax lnr

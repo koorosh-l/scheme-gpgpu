@@ -46,7 +46,8 @@
 (define (exec-mode? mode) (assoc-ref exec-mode-tbl mode))
 
 (define storage-cls-tbl
-  `((input . 1)
+  `((const . 0)
+    (input . 1)
     (workgroup . 4)))
 
 (define-public (resolve-keyword name)
