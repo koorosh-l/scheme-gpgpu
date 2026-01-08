@@ -21,21 +21,7 @@
    [(null? l) l]
    [(member (car l) (cdr l)) (uniq (cdr l))]
    [else (cons (car l) (uniq (cdr l)))]))
-(define (idgen)
-  (define i 0)
-  (lambda ()
-    (define ret i)
-    (set! i (1+ i))
-    (string->symbol (format #f "%i~a" i))))
-(define f (idgen))
-(define (id . r) (f))
 
-(define (sub old new x)
-  (cond
-   [(null? x) '()]
-   [(pair? (car x)) (cons (sub old new (car x)) (sub old new (cdr x)))]
-   [(equal? old (car x)) (cons new (sub old new (cdr x)))]
-   [else (cons (car x) (sub old new (cdr x)))]))
 (define (uniq-var-pass prog)
   (match prog
     [() prog]
@@ -44,39 +30,6 @@
        `((define ,new ,type ,val)
          ,@(uniq-var-pass (sub name new exp*))))]
     [(exp exp* ...) `(,exp ,@(uniq-var-pass exp*))]))
-
-(define (as-pairs i l)
-  (match l
-    [() '()]
-    [(s) `((,s ,i))]
-    [(a b) `((,a ,b))]
-    [(a b . rest) (append (as-pairs i `(,a ,b))
-                          (as-pairs i rest))]))
-(define (binarize rands)
-  (define (reduce l)
-    (reverse
-     (let loop ([l l] [res '()])
-       (match l
-         [() res]
-         [((rid id '$) . rest)
-          (loop (sub (% rid) id rest)
-                res)]
-         [else (loop (cdr l)
-                     (cons (car l) res))]))))
-  (define (id . a) (gensym "binz"))
-  (define (inner rands res)
-    (cond
-     [(null? (cdr rands)) res]
-     [else
-      (let* ([p (as-pairs '$ rands)]
-             [ids (map id p)]
-             [dids (map % ids)])
-        (inner dids
-               (append res
-                       (map (lambda (a b)
-                              (cons b a))
-                            p ids))))]))
-  (reduce (inner rands '())))
 
 (define (many func) (lambda (prog) (map func prog)))
 
