@@ -8,6 +8,7 @@
                                fold fold-right))
   #:use-module (utils)
   #:use-module (spirv)
+  #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
   #:export (compile0))
 
@@ -269,16 +270,6 @@
            (comptime-arithmatic-pass rest))]
     [else (cons (car prog) (comptime-arithmatic-pass(cdr prog)))]))
 
-(define (enable-caps-pass prog)
-  (values prog
-          `((#f #f op-capability addresses)
-            (#f #f op-capability kernel)
-            (#f #f op-capability int64)
-            (#f #f op-capability 39)
-            (#f #f op-capability 22)
-            (#f #f op-capability 9)
-            (#f #f op-capability 10))))
-
 (define (gen-entrypoints-pass prog asm)
   (let ([nms (filter-map (match-lambda
                            [('def-kernel name args . body)
@@ -298,10 +289,6 @@
                   nms))
             nms)))
 
-(define (exec-modes-pass prog asm)
-  (values
-   prog
-   (append asm `((#f #f op-mem-model 2 2)))))
 
 (define (gen-types-pass prog asm env)
   ;; (f64 #f op-type-float 64)
