@@ -10,6 +10,7 @@
   #:use-module (spirv)
   #:use-module (lang0 allocate-vars)
   #:use-module (lang0 gen-consts)
+  #:use-module (lang0 gen-entry-points)
   #:use-module (lang0 gen-types)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
@@ -99,24 +100,6 @@
            (comptime-arithmatic-pass rest))]
     [else (cons (car prog) (comptime-arithmatic-pass(cdr prog)))]))
 
-(define (gen-entrypoints-pass prog asm)
-  (let ([nms (filter-map (match-lambda
-                           [('def-kernel name args . body)
-                            `(,name  . ,(gensym "ent_"))]
-                           [else #f])
-                         prog)])
-    ;; OpEntryPoint Kernel %2 "axpy" %__spirv_BuiltInGlobalInvocationId
-    (values prog
-            (append
-             asm
-             (map (match-lambda
-                    [(name . sym)
-                     `(#f #f op-entry-point kernel
-                          ,(% sym)
-                          ,(symbol->string name)
-                          %invo_id)])
-                  nms))
-            nms)))
 
 
 (define (compile0 prog)
