@@ -8,6 +8,7 @@
                                fold fold-right))
   #:use-module (utils)
   #:use-module (spirv)
+  #:use-module (lang0 gen-consts)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
   #:export (compile0))
@@ -146,28 +147,6 @@
            (map (lambda (j)
                   (bin-app (resolve (car e)) j))
                 (binarize tmp)))))
-
-(define (gen-consts-pass prog asm env)
-  (define constable-forms
-    (let loop ([prog prog] [consts '()])
-      (match prog
-        [() consts]
-        [(('def-const name type val) rest ...)
-         (loop rest
-               (cons `(,name ,type ,val) consts))]
-        [else (loop (cdr prog) consts)])))
-  (receive (consts rest)
-      (partition (match-lambda
-                   [('def-const name type vla) #t]
-                   [else #f])
-                 prog)
-    (values rest
-            (append asm
-                    (map (match-lambda
-                           [('def-const name type val)
-                            `(,name ,(% type) op-constant ,val)])
-                         consts))
-            env)))
 
 (define (allocate-vars-pass prog asm env)
   (define (has? e ids)
