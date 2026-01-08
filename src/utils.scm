@@ -1,6 +1,7 @@
 (define-module (utils)
   #:use-module (rnrs bytevectors)
   #:use-module (ice-9 pretty-print)
+  #:use-module (ice-9 format)
   #:use-module (ice-9 match)
   #:export (lnr receive mml))
 
@@ -54,5 +55,18 @@
                  (cons a res)
                  (cons b acc))))]))
   (inner l '() '()))
-(define-public (% s) (string->symbol (format #f "%~a" (symbol->string s))))
+(define-public (% s)
+  (string->symbol (format #f "%~a" (symbol->string s))))
 (define-public (%* s) (string->symbol (format #f "%*~a" (symbol->string s))))
+;; #x00020011 #x00000009
+(define (dump-ins bv start)
+  (let* ([len (bytevector-s16-native-ref bv start)]
+         [op-code (bytevector-s16-native-ref bv (+ 2 start))])
+    1))
+(define-public (map-acc f l)
+  (cond
+   [(null? l) (values '() '())]
+   [else (receive (a b) (f (car l))
+           (receive (a1 b1) (map-acc f (cdr l))
+             (values (append a a1)
+                     (cons b b1))))]))
