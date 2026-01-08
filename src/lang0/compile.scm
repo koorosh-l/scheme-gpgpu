@@ -8,21 +8,12 @@
                                fold fold-right))
   #:use-module (utils)
   #:use-module (spirv)
+  #:use-module (lang0 allocate-vars)
   #:use-module (lang0 gen-consts)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
   #:export (compile0))
 
-(define (width sym)
-  (define l (string->number (string-drop (symbol->string sym) 1)))
-  (if (<= l 32)
-      1
-      2))
-(define (uniq l)
-  (cond
-   [(null? l) l]
-   [(member (car l) (cdr l)) (uniq (cdr l))]
-   [else (cons (car l) (uniq (cdr l)))]))
 
 (define (uniq-var-pass prog)
   (match prog
@@ -35,19 +26,6 @@
 
 (define (many func) (lambda (prog) (map func prog)))
 
-(define (resolve . args)
-  (match (car args)
-    ['+ 'op-f-add]
-    ['* 'op-f-mul]))
-(define (get-numerical-consts e)
-  (cond
-   [(null? e) '()]
-   [(pair? (car e)) (append (get-numerical-consts (car e))
-                            (get-numerical-consts (cdr e)))]
-   [(number? (car e)) (cons (car e) (get-numerical-consts (cdr e)))]
-   [else (get-numerical-consts (cdr e))]))
-(define (get-rid e) (caar (reverse e))) ;; get the last resualt id in a group of instructions
-
 (define (type-len sym)
   (match sym
     [(or 'u8 'u16 'u32 'f16 'f32) 1]
@@ -57,135 +35,6 @@
   ((match type
      ['s32 bytevector-s32-set!])
    ))
-(define (expand-literal wc val)
-  (reverse
-   (map (lambda (i)
-          (logand (ash val (* 4 -8 i)) #xffffffff))
-        (iota wc))))
-;; (define (m->spv type e)
-;;   (define (bin-app mnem rec)
-;;     (match rec
-;;       [(rid a b) `(,rid ,(% type) ,mnem
-;;                         ,a
-;;                         ,b)]))
-;;   (define res '())
-;;   (define numericals
-;;     (map (lambda (n)
-;;            (cons n (gensym "num_")))
-;;          (uniq (filter number? e))))
-
-;;   (define fltnd
-;;     (map (lambda (i)
-;;            (if (list? i)
-;;                (begin
-;;                  (let ([tmp (m->spv type i)])
-;;                    (set! res (append res tmp))
-;;                    (get-rid (lnr tmp))))
-;;                i))
-;;          (map (lambda (i)
-;;                 (if (assoc-ref numericals i)
-;;                     (assoc-ref numericals i)
-;;                     i))
-;;               (cdr e))))
-;;   (append
-;;    (map (lambda (i)
-;;           `(,(cdr i)
-;;             ,(% type)
-;;             op-constant
-;;             ,(car i)))
-;;         numericals)
-;;    '((()))
-;;    (map (lambda (i) (bin-app (resolve (car e)) i))
-;;         (binarize (lnr fltnd)))))
-(define (math->spirv type e)
-  (define (flat? e)
-    (every (lambda (i)
-             (or (number? i)
-                 (and
-                  (symbol? i)
-                  (char=? #\% (string-ref (symbol->string i) 0)))))
-           e))
-  (define (bin-app mnem rec)
-    (match rec
-      [(rid a b) `(,rid ,(% type) ,mnem
-                        ,a
-                        ,b)]))
-
-  (define consts (map (lambda (a)
-                        (cons a (gensym "const_")))
-                      (uniq (get-numerical-consts e))))
-  (define prelude
-    (map (lambda (a)
-           `(,(cdr a)
-             ,(% type)
-             op-constant
-             ,(car a)))
-         consts))
-  (define (rep-consts e)
-    (tree-map (lambda (i)
-                (if (assoc-ref consts i)
-                    (% (assoc-ref consts i))
-                    i))
-              e))
-  (define res '())
-  (define tmp
-    (if (flat? (cdr e)) (cdr e)
-        (map (lambda (i)
-               (cond
-                [(pair? i)
-                 (let ([r (math->spirv type i)])
-                   (set!
-                    res
-                    (append r
-                            res))
-                   (get-rid r))]
-                [else i]))
-             (cdr e))))
-  (append prelude
-          (rep-consts res)
-          (rep-consts
-           (map (lambda (j)
-                  (bin-app (resolve (car e)) j))
-                (binarize tmp)))))
-
-(define (allocate-vars-pass prog asm env)
-  (define (has? e ids)
-    (cond
-     [(null? ids) #f]
-     [(equal? (car ids) e) #t]
-     [else (has? e (cdr ids))]))
-  (define (uniq-defs? defs)
-    (cond
-     [(null? defs) #t]
-     [(has? (car defs) (cdr defs)) #f]
-     [else (uniq-defs? (cdr defs))]))
-  (receive (defs rest)
-      (partition (match-lambda
-                   [('define name type class . val) #t]
-                   [else #f])
-                 prog)
-    (when (not (uniq-defs? (map cadr defs))) (throw 'double-defs))
-    (values
-     rest
-     (append asm
-             (apply append
-                    (map (match-lambda
-                           [('define name type class val)
-                            (if (number? val)
-                                (let ([id (gensym "allovar_")])
-                                  `((,id ,(% type) op-constant ,@(reverse (expand-literal (width type) val)))
-                                    (,name ,(%* type) ;;
-                                           op-variable
-                                           ,class
-                                           ,(% id))))
-                                (let ([res (math->spirv type val)])
-                                  `(,@res
-                                    (,name ,(% type) op-variable ,class ,(% (get-rid res))))))]
-                           [('define name type class)
-                            `((,name ,(%* type) op-variable ,class))]
-                           [else (throw 'wtf)])
-                         defs)))
-     env)))
 
 (define (make-functions-pass prog im-res op-codes)
   (values prog im-res op-codes))
