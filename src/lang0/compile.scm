@@ -9,6 +9,7 @@
   #:use-module (utils)
   #:use-module (spirv)
   #:use-module (lang0 allocate-vars)
+  #:use-module (lang0 comptime-arithmatic)
   #:use-module (lang0 gen-consts)
   #:use-module (lang0 gen-entry-points)
   #:use-module (lang0 gen-types)
@@ -72,34 +73,6 @@
 (define (id? sym)
   (and (symbol? sym)
        (char=? #\% (string-ref (symbol->string sym) 0))))
-
-(define (comptime-arithmatic-pass prog)
-  (define (reduce1 l)
-    (if (list? l)
-        (call-with-values (lambda () (partition number? (cdr l)))
-          (lambda (n i)
-            (cond
-             [(null? n) l]
-             [(null? i) (primitive-eval (cons (car l) n))]
-             [else  `(,(car l)
-                      ,(primitive-eval (cons (car l) n))
-                      ,@i)])))
-        l))
-  (define (reduce x)
-    (reduce1 (map (lambda (e)
-                    (if (list? e) (reduce e)
-                        e))
-                  x)))
-  (match prog
-    [() '()]
-    [(('define name type class (val ...)) rest ...)
-     (cons `(define ,name ,type ,class ,(reduce val))
-           (comptime-arithmatic-pass rest))]
-    [(('def-const name type (val ...)) rest ...)
-     (cons `(def-const ,name ,type ,(reduce val))
-           (comptime-arithmatic-pass rest))]
-    [else (cons (car prog) (comptime-arithmatic-pass(cdr prog)))]))
-
 
 
 (define (compile0 prog)
