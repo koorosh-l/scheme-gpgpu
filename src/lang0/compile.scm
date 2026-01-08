@@ -12,6 +12,7 @@
   #:use-module (lang0 comptime-arithmatic)
   #:use-module (lang0 gen-consts)
   #:use-module (lang0 gen-entry-points)
+  #:use-module (lang0 gen-funcs)
   #:use-module (lang0 gen-types)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
@@ -39,14 +40,6 @@
      ['s32 bytevector-s32-set!])
    ))
 
-(define (make-functions-pass prog im-res op-codes)
-  (values prog im-res op-codes))
-;; (def-kernel axpy ((alpha f32)
-;;                (x *u32)
-;;                (a *u32)
-;;                (return 100))
-
-;;   )
 (define (make-etnry-point ent)
   (match ent
     [('def-kernel name ((arg type-id) ...) body ...)
