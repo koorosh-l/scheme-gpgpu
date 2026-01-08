@@ -10,6 +10,7 @@
   #:use-module (spirv)
   #:use-module (lang0 allocate-vars)
   #:use-module (lang0 gen-consts)
+  #:use-module (lang0 gen-types)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
   #:export (compile0))
@@ -117,92 +118,6 @@
                   nms))
             nms)))
 
-
-(define (gen-types-pass prog asm env)
-  ;; (f64 #f op-type-float 64)
-  ;; (*u8  #f op-type-pointer input %u8)
-  (define (gen-type-sig sym)
-    (case sym
-      [(bool) '(bool #f op-type-bool)]
-      [(u8)  '(u8  #f op-type-int 8   0)]
-      [(u16) '(u16 #f op-type-int 16  0)]
-      [(u32) '(u32 #f op-type-int 32  0)]
-      [(u64) '(u64 #f op-type-int 64  0)]
-      [(f16) '(f16 #f op-type-float 16)]
-      [(f32) '(f32 #f op-type-float 32)]
-      [(f64) '(f64 #f op-type-float 64)]
-      [else (error "unknown type" sym)]))
-  (define (gen-ptype-sig sym strg)
-    `(,(string->symbol
-        (string-append "*" (symbol->string sym)))
-      #f
-      op-type-pointer
-      ,strg
-      ,(% sym)))
-  (define var-types
-    (fold
-     (lambda (a b)
-       (match a
-         [('define _ type strg . _)
-          (let ([t (gen-type-sig type)]
-                [p (gen-ptype-sig type strg)])
-            (append (if (member t b) '() (list t))
-                    (if (member p b) '() (list p)) b))]
-         [('def-const _ type . _) ;; add checks
-          `(,(gen-type-sig type) . ,b)]
-         [('def-kernel _ args _)
-          (fold (mml
-                 [((name ('** strg ptype)) b)
-                  (let ([t (gen-type-sig ptype)]
-                        [p (gen-ptype-sig ptype strg)])
-                    (append (if (member t b) '() (list t))
-                            (if (member p b) '() (list p)) b))]
-                 [((name type) b)
-                  (let ([t (gen-type-sig type)])
-                    (append (if (member t b) '() (list t)) b))])
-                b
-                t)]
-         [else b]))
-     '()
-     prog))
-
-  ;; update env
-  (define func-types
-    (filter-map
-     (match-lambda
-       [('def-kernel name args body)
-        `(,(assoc-ref (lnr env) name)
-          %void
-          op-type-fun
-          ction
-          ,@(map
-             (match-lambda
-               [(_ ('** strg type))
-                (% (string->symbol
-                    (string-append (symbol->string strg)
-                                   "_"
-                                   (symbol->string type))))]
-               [(_ type) (% type)])
-             args))]
-       [else #f])
-     prog))
-  (values prog
-          (append asm
-                  var-types
-                  `((void #f op-type-void)
-                    (v3u64 #f op-type-vector %u64 3)
-                    (*v3u64 #f op-type-pointer input %v3u64)
-                    (invo_id %*v3u64 op-variable input))
-                  func-types)
-          env))
-
-(define (gen-funcs-pass prog asm env)
-  (receive (funcs rest)
-      (partition (match-lambda
-                   [('def-kernel . _) #t]
-                   [_ #f])
-                 prog)
-    (values funcs rest)))
 
 (define (compile0 prog)
   (define pipe-line
