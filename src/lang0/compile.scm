@@ -1,13 +1,5 @@
 ;;a flat language
 (define-module (lang0 compile)
-  #:use-module (rnrs bytevectors)
-  #:use-module (ice-9 match)
-  #:use-module (ice-9 textual-ports)
-  #:use-module ((srfi srfi-1)
-                #:select (find filter-map every any partition
-                               fold fold-right))
-  #:use-module (utils)
-  #:use-module (spirv)
   #:use-module (lang0 allocate-vars)
   #:use-module (lang0 comptime-arithmatic)
   #:use-module (lang0 gen-consts)
@@ -16,8 +8,11 @@
   #:use-module (lang0 gen-types)
   #:use-module (lang0 static-passes)
   #:use-module (spirv assembler)
-  #:export (compile0))
+  #:use-module (utils)
+  #:use-module (srfi srfi-26)
+  #:use-module (ice-9 match))
 
+(define (numify) (@@ (spirv assembler) numberify-ids-pass))
 
 (define (uniq-var-pass prog)
   (match prog
@@ -28,59 +23,22 @@
          ,@(uniq-var-pass (sub name new exp*))))]
     [(exp exp* ...) `(,exp ,@(uniq-var-pass exp*))]))
 
-(define (many func) (lambda (prog) (map func prog)))
-
-(define (type-len sym)
-  (match sym
-    [(or 'u8 'u16 'u32 'f16 'f32) 1]
-    [(or 'f64 'u64) 2]))
-(define (tlit->wlist type val)
-  (define bv (make-bytevector (* 4 (type-len type)) 0))
-  ((match type
-     ['s32 bytevector-s32-set!])
-   ))
-
-(define (make-etnry-point ent)
-  (match ent
-    [('def-kernel name ((arg type-id) ...) body ...)
-     (let ([func-id (gensym "entrypoint_")])
-       `(#f #f op-entry-point kernel
-            (% func-id)
-            (symbol->string name)
-            ))]
-    [else (error "illegal entry point" ent)]))
-
-;; (define def?
-;;   (match-lambda
-;;     [('define name type class val) #t]
-;;     [else #f]))
-;; (define const?
-;;   (match-lambda
-;;     [('def-const name type val) #t]
-;;     [else #f]))
-;; (define (math? e) #t)
-
 (define (pass-compose . passes)
   (apply compose (reverse passes)))
 
-(define (id? sym)
-  (and (symbol? sym)
-       (char=? #\% (string-ref (symbol->string sym) 0))))
-
-
-(define (compile0 prog)
+(define-public (compile0 prog)
   (define pipe-line
     (pass-compose
      comptime-arithmatic-pass
      enable-caps-pass
      exec-modes-pass
-     gen-entrypoints-pass
-     ;; (lambda (a b) (values a b '()))
+     gen-entry-points-pass
+     (lambda (prog asm) (values prog asm '()))
      ;; gen-decor-pass
      gen-types-pass
      allocate-vars-pass
      gen-consts-pass
-     ;; gen-funcs-pass
-     (lambda (a b c) a c (lnr b))
+     gen-funcs-pass
+     (lambda (p a e) a)
      ))
   (pipe-line prog))
